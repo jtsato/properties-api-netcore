@@ -805,4 +805,89 @@ public class SearchPropertiesApiMethodTest
         Assert.NotNull(objectResult);
         Assert.Equal((int) HttpStatusCode.NoContent, objectResult.StatusCode);
     }
+
+    [UseCulture("en-US")]
+    [Trait("Category", "WebApi Collection [NoContext]")]
+    [Theory(DisplayName = "GET /api/properties/search should sort by every sortable field")]
+    [InlineData("id")]
+    [InlineData("type")]
+    [InlineData("transaction")]
+    [InlineData("numberOfBedrooms")]
+    [InlineData("numberOfToilets")]
+    [InlineData("numberOfGarages")]
+    [InlineData("area")]
+    [InlineData("builtArea")]
+    [InlineData("city")]
+    [InlineData("state")]
+    [InlineData("district")]
+    [InlineData("ranking")]
+    [InlineData("sellingPrice")]
+    [InlineData("rentalTotalPrice")]
+    [InlineData("rentalPrice")]
+    [InlineData("priceByM2")]
+    [InlineData("createdAt")]
+    [InlineData("updatedAt")]
+    public async Task SuccessfulToSearchPropertiesSortingByEverySortableField(string field)
+    {
+        // Arrange
+        PageRequest actual = null;
+
+        _useCaseMock
+            .Setup(useCase => useCase.ExecuteAsync(It.IsAny<SearchPropertiesQuery>(), It.IsAny<PageRequest>()))
+            .Callback<SearchPropertiesQuery, PageRequest>((_, pageRequest) => actual = pageRequest)
+            .ReturnsAsync(new Page<Property>(new List<Property>(), new Pageable(0, 1, 0, 0, 0)));
+
+        QPageRequest qPageRequest = new QPageRequest {PageNumber = "0", PageSize = "1", OrderBy = [$"{field},Desc"]};
+
+        // Act
+        await _invoker.InvokeAsync(() => _apiMethod.SearchProperties(new SearchPropertiesRequest(), qPageRequest), "en-US");
+
+        // Assert
+        Assert.Equal(PageRequestHelper.Of("0", "1", $"{field}:DESC"), actual);
+    }
+
+    [UseCulture("en-US")]
+    [Trait("Category", "WebApi Collection [NoContext]")]
+    [Fact(DisplayName = "GET /api/properties/search should return 204 when the page is beyond the last one")]
+    public async Task SuccessfulToSearchPropertiesReturningNoContentWhenThePageIsBeyondTheLastOne()
+    {
+        // Arrange
+        _useCaseMock
+            .Setup(useCase => useCase.ExecuteAsync(It.IsAny<SearchPropertiesQuery>(), PageRequestHelper.Of("1", "1", string.Empty)))
+            .ReturnsAsync(new Page<Property>(new List<Property>(), new Pageable(1, 1, 0, 1, 1)));
+
+        QPageRequest qPageRequest = new QPageRequest {PageNumber = "1", PageSize = "1"};
+
+        // Act
+        ObjectResult objectResult = await _invoker.InvokeAsync(() => _apiMethod.SearchProperties(new SearchPropertiesRequest(), qPageRequest), "en-US");
+
+        // Assert
+        Assert.NotNull(objectResult);
+        Assert.Equal((int) HttpStatusCode.NoContent, objectResult.StatusCode);
+    }
+
+    [UseCulture("en-US")]
+    [Trait("Category", "WebApi Collection [NoContext]")]
+    [Fact(DisplayName = "GET /api/properties/search should ignore negative minimum areas")]
+    public async Task SuccessfulToSearchPropertiesIgnoringNegativeMinimumAreas()
+    {
+        // Arrange
+        SearchPropertiesQuery actual = null;
+
+        _useCaseMock
+            .Setup(useCase => useCase.ExecuteAsync(It.IsAny<SearchPropertiesQuery>(), It.IsAny<PageRequest>()))
+            .Callback<SearchPropertiesQuery, PageRequest>((query, _) => actual = query)
+            .ReturnsAsync(new Page<Property>(new List<Property>(), new Pageable(0, 1, 0, 0, 0)));
+
+        SearchPropertiesRequest request = new SearchPropertiesRequest {MinArea = -1, MinBuiltArea = -1};
+        QPageRequest qPageRequest = new QPageRequest {PageNumber = "0", PageSize = "1"};
+
+        // Act
+        await _invoker.InvokeAsync(() => _apiMethod.SearchProperties(request, qPageRequest), "en-US");
+
+        // Assert
+        Assert.NotNull(actual);
+        Assert.Equal(0, actual.Attributes.Area.From);
+        Assert.Equal(0, actual.Attributes.BuiltArea.From);
+    }
 }

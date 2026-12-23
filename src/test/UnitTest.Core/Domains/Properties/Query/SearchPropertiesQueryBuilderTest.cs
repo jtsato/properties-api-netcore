@@ -32,7 +32,8 @@ namespace UnitTest.Core.Domains.Properties.Query
                     SellingPriceTo = 500000,
                     RentalPriceFrom = 800,
                     RentalPriceTo = 1500,
-                    Status = "Active"
+                    Status = "Active",
+                    Ranking = 7
                 }
             ];
 
@@ -89,7 +90,8 @@ namespace UnitTest.Core.Domains.Properties.Query
                 .WithToSellingPrice(testData.SellingPriceTo)
                 .WithFromRentalTotalPrice(testData.RentalPriceFrom)
                 .WithToRentalTotalPrice(testData.RentalPriceTo)
-                .WithStatus(testData.Status);
+                .WithStatus(testData.Status)
+                .WithRanking(testData.Ranking);
 
             SearchPropertiesQuery actual = builder.Build();
 
@@ -113,6 +115,21 @@ namespace UnitTest.Core.Domains.Properties.Query
             Assert.Equal(testData.SellingPriceTo, actual.Prices.SellingPrice.To);
             Assert.Equal(testData.RentalPriceFrom, actual.Prices.RentalTotalPrice.From);
             Assert.Equal(testData.RentalPriceTo, actual.Prices.RentalTotalPrice.To);
+            Assert.Equal(testData.Ranking, actual.Ranking);
+        }
+
+        [Trait("Category", "Database collection [NoContext]")]
+        [Fact(DisplayName = "Successful to search all types when no known type is given")]
+        public void SuccessfulToSearchAllTypesWhenNoKnownTypeIsGiven()
+        {
+            // Arrange
+            SearchPropertiesQueryBuilder builder = new SearchPropertiesQueryBuilder().WithTypes(["Castle", "Igloo"]);
+
+            // Act
+            SearchPropertiesQuery actual = builder.Build();
+
+            // Assert
+            Assert.Equal(["ALL"], actual.Types);
         }
     }
 
@@ -138,5 +155,6 @@ namespace UnitTest.Core.Domains.Properties.Query
         public int RentalPriceFrom { get; init; }
         public int RentalPriceTo { get; init; }
         public string Status { get; init; }
+        public byte Ranking { get; init; }
     }
 }

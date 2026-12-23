@@ -53,9 +53,11 @@ public sealed class SearchPropertiesFilterBuilderTest(ITestOutputHelper testOutp
 
         testOutputHelper.WriteLine(document.ToString());
 
-        Assert.Equal(8, document.ElementCount);
+        Assert.Equal(7, document.ElementCount);
 
         Assert.Equal("ACTIVE", document["status"].AsString);
+        Assert.Equal(255, document["numberOfBedrooms"].AsBsonDocument.GetElement("$lte").Value.ToInt32());
+        Assert.Equal(999999, document["area"].AsBsonDocument.GetElement("$lte").Value.ToInt32());
     }
 
     [Trait("Category", "Database collection [NoContext]")]
@@ -116,6 +118,69 @@ public sealed class SearchPropertiesFilterBuilderTest(ITestOutputHelper testOutp
         Assert.Equal(2, document["area"].AsBsonDocument.GetElement("$lte").Value.ToInt32());
         Assert.Equal(1, document["builtArea"].AsBsonDocument.GetElement("$gte").Value.ToInt32());
         Assert.Equal(2, document["builtArea"].AsBsonDocument.GetElement("$lte").Value.ToInt32());
+    }
+
+    [Trait("Category", "Database collection [NoContext]")]
+    [Fact(DisplayName = "Success to build filter definition for sale with the upper bounds limited to the default values")]
+    public void SuccessToBuildFilterDefinitionForSaleWithTheUpperBoundsLimitedToTheDefaultValues()
+    {
+        // Arrange
+        SearchPropertiesQuery searchPropertiesQuery = new SearchPropertiesQueryBuilder()
+            .WithTransaction("SALE")
+            .WithToArea(1000000)
+            .WithRanking(3)
+            .WithMinSellingPrice(100)
+            .WithToSellingPrice(200)
+            .Build();
+
+        // Act
+        BsonDocument document = GetBsonDocument(SearchPropertiesFilterBuilder.Build(searchPropertiesQuery));
+
+        testOutputHelper.WriteLine(document.ToString());
+
+        // Assert
+        Assert.Equal("SALE", document["transaction"].AsString);
+        Assert.Equal(new BsonDocument {{"$gte", 100.0}, {"$lte", 200.0}}, document["sellingPrice"].AsBsonDocument);
+        Assert.Equal(999999, document["area"].AsBsonDocument.GetElement("$lte").Value.ToInt32());
+        Assert.Equal(3, document["ranking"].AsBsonDocument.GetElement("$gte").Value.ToInt32());
+        Assert.False(document.Contains("rentalTotalPrice"));
+    }
+
+    [Trait("Category", "Database collection [NoContext]")]
+    [Fact(DisplayName = "Success to build filter definition with each price range bound to its own transaction")]
+    public void SuccessToBuildFilterDefinitionWithEachPriceRangeBoundToItsOwnTransaction()
+    {
+        // Arrange
+        SearchPropertiesQuery searchPropertiesQuery = new SearchPropertiesQueryBuilder()
+            .WithTransaction("ALL")
+            .WithMinSellingPrice(100)
+            .WithToSellingPrice(200)
+            .WithFromRentalTotalPrice(10)
+            .WithToRentalTotalPrice(20)
+            .Build();
+
+        // Act
+        BsonDocument document = GetBsonDocument(SearchPropertiesFilterBuilder.Build(searchPropertiesQuery));
+
+        testOutputHelper.WriteLine(document.ToString());
+
+        // Assert
+        BsonArray expected =
+        [
+            new BsonDocument
+            {
+                {"rentalTotalPrice", new BsonDocument {{"$gte", 10.0}, {"$lte", 20.0}}},
+                {"transaction", new BsonDocument("$ne", "SALE")}
+            },
+            new BsonDocument
+            {
+                {"sellingPrice", new BsonDocument {{"$gte", 100.0}, {"$lte", 200.0}}},
+                {"transaction", new BsonDocument("$ne", "RENT")}
+            }
+        ];
+
+        Assert.Equal(expected, document["$or"].AsBsonArray);
+        Assert.False(document.Contains("transaction"));
     }
 
     private static BsonDocument GetBsonDocument<T>(FilterDefinition<T> filterDefinition)

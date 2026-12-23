@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Core.Commons.Paging;
 using Core.Domains.Properties.Gateways;
@@ -327,5 +328,63 @@ public class SearchPropertiesProviderTest(ITestOutputHelper outputHelper, Contex
         Assert.Equal(0, pageable.NumberOfElements);
         Assert.Equal(0, pageable.TotalOfElements);
         Assert.Equal(0, pageable.TotalPages);
+    }
+
+    [Trait("Category", "Infrastructure (DB) Integration tests")]
+    [Theory(DisplayName = "Successful to search properties of all transactions by price range")]
+    [InlineData(0)]
+    [InlineData(1000)]
+    public async Task SuccessfulToSearchPropertiesOfAllTransactionsByPriceRange(float minPrice)
+    {
+        // Arrange
+        string state = $"Priceland {minPrice}";
+
+        await _registerPropertyGateway.ExecuteAsync(BuildProperty("RENT-IN", state, Transaction.Rent, sellingPrice: 0, rentalTotalPrice: 1500));
+        await _registerPropertyGateway.ExecuteAsync(BuildProperty("RENT-OUT", state, Transaction.Rent, sellingPrice: 0, rentalTotalPrice: 2500));
+        await _registerPropertyGateway.ExecuteAsync(BuildProperty("SALE-IN", state, Transaction.Sale, sellingPrice: 1800, rentalTotalPrice: 0));
+        await _registerPropertyGateway.ExecuteAsync(BuildProperty("SALE-OUT", state, Transaction.Sale, sellingPrice: 500000, rentalTotalPrice: 0));
+
+        SearchPropertiesQuery query = new SearchPropertiesQueryBuilder()
+            .WithTransaction("All")
+            .WithState(state)
+            .WithMinSellingPrice(minPrice)
+            .WithToSellingPrice(2000)
+            .WithFromRentalTotalPrice(minPrice)
+            .WithToRentalTotalPrice(2000)
+            .Build();
+
+        // Act
+        Page<Property> page = await _searchPropertiesGateway.ExecuteAsync(query, PageRequest.Of(0, 10, Sort.By([new Order(Direction.Asc, "id")])));
+
+        // Assert
+        Assert.Equal(["RENT-IN", "SALE-IN"], page.Content.Select(property => property.Advertise.Title));
+    }
+
+    private static Property BuildProperty(string title, string state, Transaction transaction, float sellingPrice, float rentalTotalPrice)
+    {
+        return new Property
+        {
+            Uuid = Guid.NewGuid().ToString(),
+            Type = PropertyType.House,
+            Advertise = new PropertyAdvertise
+            {
+                TenantId = 1,
+                Transaction = transaction,
+                Title = title,
+                Description = title,
+                Url = "https://www.priceland.com",
+                RefId = $"{state} {title}",
+                Images = [],
+                HdImages = []
+            },
+            Attributes = new PropertyAttributes {NumberOfBedrooms = 1, NumberOfToilets = 1, NumberOfGarages = 1, Area = 100, BuiltArea = 100},
+            Location = new PropertyLocation {State = state, City = "White Duck", District = "Downtown", Address = "Good Life Street, 1"},
+            Prices = new PropertyPrices {SellingPrice = sellingPrice, RentalTotalPrice = rentalTotalPrice},
+            HashKey = $"{state} {title}",
+            Ranking = 1,
+            Status = PropertyStatus.Active,
+            CreatedAt = DateTime.UnixEpoch,
+            UpdatedAt = DateTime.UnixEpoch
+        };
     }
 }

@@ -99,11 +99,6 @@ public static class StringExtensions
             throw new ArgumentException("Max width must be greater than or equal to zero.");
         }
 
-        if (text is null || text.Length <= maxLength)
-        {
-            return text;
-        }
-
-        return text[..maxLength];
+        return text?[..Math.Min(text.Length, maxLength)];
     }
 }

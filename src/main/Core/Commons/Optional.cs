@@ -17,7 +17,7 @@ public readonly struct Optional<T>
 
     public static Optional<T> Of([AllowNull] T value)
     {
-        return value is null ? Empty() : new Optional<T>(value);
+        return new Optional<T>(value);
     }
 
     public T GetValue()

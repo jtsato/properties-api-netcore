@@ -35,4 +35,18 @@ public sealed class DictionaryExtensionsTest
         // Assert
         Assert.True(result.Count == 0);
     }
+
+    [Trait("Category", "Core Business tests")]
+    [Fact(DisplayName = "Successful to returns the same dictionary if the dictionary is not null")]
+    public void SuccessfulToReturnsTheSameDictionaryIfTheDictionaryIsNotNull()
+    {
+        // Arrange
+        IDictionary<string, int> dictionary = new Dictionary<string, int> {{"duck", 1}};
+
+        // Act
+        IDictionary<string, int> result = dictionary.AsEmptyIfNull();
+
+        // Assert
+        Assert.Same(dictionary, result);
+    }
 }

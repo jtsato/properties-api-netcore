@@ -25,9 +25,6 @@ public class SearchPropertiesQuery : SearchPropertiesQueryBase
         string status,
         byte ranking) : base(types, status, ranking)
     {
-        Types = types;
-        Status = status;
-        Ranking = ranking;
         Advertise = advertise;
         Attributes = attributes;
         Location = location;

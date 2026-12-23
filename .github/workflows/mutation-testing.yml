@@ -5,7 +5,8 @@ on:
     branches:
       - "main"
     paths:
-      - "stryker.conf.json"
+      - "src/test/**/stryker-config.json"
+      - "src/test/**/dotnet-tools.json"
       - ".github/workflows/mutation-testing.yml"
   schedule:
     - cron: "30 3 * * 1-5"

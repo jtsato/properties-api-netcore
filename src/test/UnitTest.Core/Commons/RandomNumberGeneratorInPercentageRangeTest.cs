@@ -1,4 +1,6 @@
-﻿using Core.Commons;
+﻿using System.Collections.Generic;
+using System.Linq;
+using Core.Commons;
 using Xunit;
 
 namespace UnitTest.Core.Commons;
@@ -28,5 +30,22 @@ public sealed class RandomNumberGeneratorInPercentageRangeTest
 
         // Assert
         Assert.InRange(randomNumber, min, max);
+    }
+
+    [Trait("Category", "Core Business tests")]
+    [Fact(DisplayName = "Successful to reach both bounds of the range")]
+    public void SuccessfulToReachBothBoundsOfTheRange()
+    {
+        // Arrange
+        HashSet<int> generated = [];
+
+        // Act
+        for (int index = 0; index < 1000; index++)
+        {
+            generated.Add(RandomNumberGeneratorInPercentageRange.Generate(5, 7));
+        }
+
+        // Assert
+        Assert.Equal([5, 6, 7], generated.Order());
     }
 }

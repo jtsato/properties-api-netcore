@@ -158,10 +158,6 @@ public class SearchPropertiesQueryBuilder
 
     public SearchPropertiesQuery Build()
     {
-        List<string> types = SanitizeTypes(_types);
-
-        List<string> propertyTypes = types.Count > 0 ? types : [PropertyType.All.Name];
-
         string status = string.IsNullOrWhiteSpace(_status) ? "ALL" : _status.ToUpper();
         string transaction = string.IsNullOrWhiteSpace(_transaction) ? "ALL" : _transaction.ToUpper();
 
@@ -184,7 +180,7 @@ public class SearchPropertiesQueryBuilder
         );
 
         return new SearchPropertiesQuery(
-            types: propertyTypes,
+            types: SanitizeTypes(_types),
             advertise: queryAdvertise,
             attributes: queryAttributes,
             location: queryLocation,

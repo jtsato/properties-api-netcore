@@ -98,6 +98,7 @@ public sealed class StringExtensionsTest
     [InlineData("", 2, "")]
     [InlineData("abc", 0, "")]
     [InlineData("abc", 2, "ab")]
+    [InlineData("abc", 3, "abc")]
     [InlineData("abc", 4, "abc")]
     public void SuccessfulToTruncateString(string text, int maxWidth, string expected)
     {

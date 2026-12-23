@@ -63,16 +63,22 @@ public static class SearchPropertiesFilterBuilder
         FilterHelper.AddEqualsFilter(filters, document => document.Status, status);
         FilterHelper.AddGreaterOrEqualFilter(filters, document => document.Ranking, query.Ranking);
 
-        return filters.Count == 0 ? Builders<PropertyEntity>.Filter.Empty : Builders<PropertyEntity>.Filter.And(filters);
+        return Builders<PropertyEntity>.Filter.And(filters);
     }
 
     private static void AddPricesFilters(SearchPropertiesQuery query, List<FilterDefinition<PropertyEntity>> filters)
     {
+        // Each price range only applies to its own transaction: a property for sale has no rental price (0),
+        // so without the transaction check it would match any search that only limits the maximum price.
+        FilterDefinitionBuilder<PropertyEntity> builder = Builders<PropertyEntity>.Filter;
+
         List<FilterDefinition<PropertyEntity>> rentFilterDefinitions = BuildRentFilterDefinitions(query);
+        rentFilterDefinitions.Add(builder.Ne(document => document.Transaction, SaleTransaction));
 
         List<FilterDefinition<PropertyEntity>> saleFilterDefinitions = BuildSaleFilterDefinitions(query);
-        rentFilterDefinitions.Add(Builders<PropertyEntity>.Filter.Or(saleFilterDefinitions));
-        filters.Add(Builders<PropertyEntity>.Filter.And(rentFilterDefinitions));
+        saleFilterDefinitions.Add(builder.Ne(document => document.Transaction, RentTransaction));
+
+        filters.Add(builder.Or(builder.And(rentFilterDefinitions), builder.And(saleFilterDefinitions)));
     }
 
     private static List<FilterDefinition<PropertyEntity>> BuildSaleFilterDefinitions(SearchPropertiesQuery query)
@@ -97,12 +103,8 @@ public static class SearchPropertiesFilterBuilder
     
     private static void AddToFiltersIfLessOrThanDefaultValue<T>(List<FilterDefinition<T>> filterDefinitions, Expression<Func<T, object>> expression, float value, float defaultValue)
     {
-        if ( value <= 0 || value >= defaultValue)
-        {
-            FilterHelper.AddLessOrEqualFilter(filterDefinitions, expression, defaultValue);
-            return;
-        }
+        float upperBound = value > 0 ? Math.Min(value, defaultValue) : defaultValue;
 
-        FilterHelper.AddLessOrEqualFilter(filterDefinitions, expression, value);
+        FilterHelper.AddLessOrEqualFilter(filterDefinitions, expression, upperBound);
     } 
 }

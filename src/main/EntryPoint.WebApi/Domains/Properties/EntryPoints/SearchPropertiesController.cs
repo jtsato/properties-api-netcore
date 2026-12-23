@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
@@ -52,7 +53,7 @@ public sealed class SearchPropertiesController(IHttpContextAccessor httpContextA
 
         PageableSearchPropertiesResponse response = SearchPropertiesPresenter.Of(page, baseUrl);
 
-        if (page.Pageable.TotalPages == 0 || pageRequest.PageNumber >= page.Pageable.TotalPages)
+        if (pageRequest.PageNumber >= page.Pageable.TotalPages)
         {
             return await ResponseBuilder.BuildResponse(HttpStatusCode.NoContent);
         }
@@ -66,11 +67,8 @@ public sealed class SearchPropertiesController(IHttpContextAccessor httpContextA
 
     private static SearchPropertiesQuery BuildSearchPropertiesQuery(SearchPropertiesRequest request)
     {
-        List<string> types = ResolveTypes(request);
-
         Transaction transaction = Transaction.GetByName(request.Transaction).OrElse(Transaction.All);
         string status = PropertyStatus.GetByName(request.Status).OrElse(PropertyStatus.All).Name;
-        byte ranking = request.Ranking > 0 ? request.Ranking : (byte) 0;
 
         SearchPropertiesQueryBuilder builder = new SearchPropertiesQueryBuilder();
 
@@ -93,7 +91,7 @@ public sealed class SearchPropertiesController(IHttpContextAccessor httpContextA
             .ToList();
 
         builder
-            .WithTypes(types)
+            .WithTypes(request.Types)
             .WithTransaction(transaction.Name)
             .WithState(request.State)
             .WithCity(request.City)
@@ -113,14 +111,9 @@ public sealed class SearchPropertiesController(IHttpContextAccessor httpContextA
             .WithFromRentalTotalPrice(rentalTotalPriceMin)
             .WithToRentalTotalPrice(rentalTotalPriceMax)
             .WithStatus(status)
-            .WithRanking(ranking);
+            .WithRanking(request.Ranking);
 
         return builder.Build();
-    }
-
-    private static List<string> ResolveTypes(SearchPropertiesRequest request)
-    {
-        return request.Types == null || request.Types.Count == 0 ? [] : request.Types;
     }
 
     private static (float Min, float Max) ResolvePriceRange(bool active, float minPrice, float maxPrice)
@@ -133,15 +126,14 @@ public sealed class SearchPropertiesController(IHttpContextAccessor httpContextA
 
     private static (byte Min, byte Max) ResolveRoomRange(byte minValue, byte maxValue)
     {
-        byte min = minValue > 0 ? minValue : (byte) 0;
         byte max = maxValue > 0 ? maxValue : DefaultMaxRooms;
 
-        return (min, max);
+        return (minValue, max);
     }
 
     private static (int Min, int Max) ResolveAreaRange(int minValue, int maxValue)
     {
-        int min = minValue > 0 ? minValue : 0;
+        int min = Math.Max(minValue, 0);
         int max = maxValue > 0 ? maxValue : DefaultMaxArea;
 
         return (min, max);
